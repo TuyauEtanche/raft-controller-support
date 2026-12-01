@@ -15,7 +15,7 @@ namespace RaftControllerSupport
 {
     public enum GlyphStyle { Auto, Xbox, PlayStation }
 
-    [BepInPlugin("tuyauetanche.raft.controllersupport", "Raft Controller Support", "1.0.0")]
+    [BepInPlugin("tuyauetanche.raft.controllersupport", "Raft Controller Support", "1.0.1")]
     public class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;
@@ -145,8 +145,8 @@ namespace RaftControllerSupport
 
             if (Verbose.Value && Time.unscaledTime >= nextDump)
             {
-                nextDump = Time.unscaledTime + 120f;
-                Log.LogInfo($"Schemes: {string.Join(" ", pi.actions.controlSchemes.Select(s => s.name))}; current={pi.currentControlScheme}");
+                nextDump = Time.unscaledTime + 30f;
+                Log.LogInfo($"Schemes: {string.Join(" ", pi.actions.controlSchemes.Select(s => s.name))}; current={pi.currentControlScheme}; focused={Application.isFocused}; pads=[{string.Join(", ", Gamepad.all.Select(g => $"{g.name} enabled={g.enabled} lastUpdate={g.lastUpdateTime:F1}"))}]");
             }
         }
     }
@@ -193,9 +193,24 @@ namespace RaftControllerSupport
                     Plugin.Log.LogInfo($"Scheme {s.name}: {string.Join(", ", s.deviceRequirements.Select(r => r.controlPath + (r.isOptional ? "?" : "")))}");
             }
 
+            // Unity disables non-background devices when the window loses focus and should re-enable them
+            // when it regains it. If that is missed, a pad can stay disabled for the whole session and send
+            // nothing, so re-enable any disabled pad while the game window has focus.
+            if (Application.isFocused)
+            {
+                foreach (var g in Gamepad.all)
+                {
+                    if (g.enabled) continue;
+                    Plugin.Log.LogInfo($"Re-enabling disabled controller: {g.name}");
+                    InputSystem.EnableDevice(g);
+                }
+            }
+
             var current = pi.currentControlScheme;
-            var pad = Gamepad.current;
-            if (current != GamepadScheme && GamepadActuated(pad))
+            Gamepad pad = null;
+            foreach (var g in Gamepad.all)
+                if (GamepadActuated(g)) { pad = g; break; }
+            if (current != GamepadScheme && pad != null)
             {
                 var devices = new List<InputDevice> { pad };
                 var vm = InputSystem.devices.FirstOrDefault(d => d.layout == "VirtualMouse");
