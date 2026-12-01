@@ -1,0 +1,7 @@
+bin/
+obj/
+*.user
+.vs/
+*.zip
+# Never commit the game's or BepInEx's own assemblies
+*.dll
